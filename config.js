@@ -25,7 +25,16 @@ export const THRESHOLDS = {
   wingMinWindKn: 12,
 };
 
-export const WG_MODEL = 23; // Windguru WRF 9 km
+// Windguru models to try for wind, best first; the first one with data for a spot wins.
+// WRF 9 km (23) stopped answering for Israeli spots in Nov 2026 ("Data not available!"),
+// so IFS-HRES (hourly to ~90 h, knots like WRF) backs it up, then Zephr-HD
+// (finer, but skips ~9 night hours a day, which Open-Meteo then fills).
+export const WG_MODELS = [
+  { id: 23, name: "WRF 9 km" },
+  { id: 117, name: "IFS-HRES 9 km" },
+  { id: 119, name: "Zephr-HD 2.6 km" },
+];
+export const WG_MODEL = WG_MODELS[0].id; // kept for scripts/check-wind-units.mjs
 export const CACHE_MS = 15 * 60 * 1000;
 export const PORT = Number(process.env.PORT) || 8080;
 export const DEFAULT_BEACH = "jaffa";

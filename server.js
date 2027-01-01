@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { readFileSync } from "node:fs";
-import { BEACHES, THRESHOLDS, WG_MODEL, CACHE_MS, PORT, DEFAULT_BEACH, WINDY } from "./config.js";
+import { BEACHES, THRESHOLDS, WG_MODELS, CACHE_MS, PORT, DEFAULT_BEACH, WINDY } from "./config.js";
 
 const HOURS = 12;
 const PUBLIC = join(import.meta.dirname, "public");
@@ -35,18 +35,32 @@ async function getJson(url, headers = {}) {
 // WINDSPD and GUST are already knots — checked against Open-Meteo in knots
 // (hourly fit slope ~1.1 at most spots, never the 0.51 of m/s or 1.85 of km/h);
 // re-run `node scripts/check-wind-units.mjs` if the numbers ever look off.
-async function windguruWind(spot) {
+async function windguruModel(spot, model) {
   const d = await getJson(
-    `https://www.windguru.cz/int/iapi.php?q=forecast&id_model=${WG_MODEL}&id_spot=${spot}`,
+    `https://www.windguru.cz/int/iapi.php?q=forecast&id_model=${model.id}&id_spot=${spot}`,
     { Referer: `https://www.windguru.cz/${spot}` },
   );
-  const f = d.fcst;
-  return f.hours.map((h, i) => ({
-    t: (f.initstamp + h * 3600) * 1000,
-    kn: f.WINDSPD[i],
-    gust: f.GUST[i],
-    dir: f.WINDDIR[i],
-  }));
+  // A model a spot doesn't have answers 200 with {"return":"error","message":"Data not available!"}.
+  const f = d?.fcst;
+  if (!f?.hours?.length || !f.WINDSPD) throw new Error(`Windguru model ${model.id}: ${d?.message ?? "no forecast"}`);
+  const points = f.hours
+    .map((h, i) => ({ t: (f.initstamp + h * 3600) * 1000, kn: f.WINDSPD[i], gust: f.GUST?.[i] ?? null, dir: f.WINDDIR?.[i] ?? null }))
+    .filter((p) => p.kn != null);
+  if (!points.length) throw new Error(`Windguru model ${model.id}: empty forecast`);
+  return { model: model.name, points };
+}
+
+// Tries WG_MODELS in order and returns the first that has data for the spot.
+async function windguruWind(spot) {
+  const errors = [];
+  for (const m of WG_MODELS) {
+    try {
+      return await windguruModel(spot, m);
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
+  throw new Error(`Windguru spot ${spot}: ${errors.join("; ")}`);
 }
 
 async function openMeteoWind(lat, lon) {
@@ -78,7 +92,7 @@ async function waves(lat, lon) {
 }
 
 // Closest sample to t, but never further than maxMs away — otherwise a forecast
-// that ends early (Windguru WRF stops ~78 h after its run) repeats its last value.
+// that ends early (each Windguru model stops at its own horizon) repeats its last value.
 const km = (a, b) => {
   const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
@@ -158,7 +172,8 @@ async function beachReport(b, hoursAhead = HOURS, stepH = 1) {
     camFor(b),
   ]);
   const ok = (r) => (r.status === "fulfilled" ? r.value : null);
-  const wg = ok(wgRes)?.value ?? [];
+  const wgModel = ok(wgRes)?.value?.model ?? null;
+  const wg = ok(wgRes)?.value?.points ?? [];
   const om = ok(omRes)?.value ?? [];
   const wave = ok(waveRes)?.value ?? [];
   // Age of what's shown: the oldest source the numbers came from.
@@ -179,7 +194,7 @@ async function beachReport(b, hoursAhead = HOURS, stepH = 1) {
     he: b.he ?? null,
     cam: ok(camRes),
     dataAt: Number.isFinite(dataAt) ? dataAt : null,
-    windSource: wg.length ? `Windguru WRF 9 km (spot ${b.wgSpot})` : "Open-Meteo",
+    windSource: wg.length ? `Windguru ${wgModel} (spot ${b.wgSpot})` : "Open-Meteo",
     // Open-Meteo wind is only a gap filler when Windguru works, so its failure alone isn't "partial data".
     errors: [wgRes, wg.length ? null : omRes, waveRes]
       .filter((r) => r?.status === "rejected").map((r) => String(r.reason)),

@@ -245,7 +245,7 @@ function renderChart(fc) {
     `${esc(fc.name)}${fc.he ? ` · <bdi class="he" dir="rtl" lang="he">${esc(fc.he)}</bdi>` : ""} <small>· 72 h</small>`;
   const filled = fc.windSource.startsWith("Windguru") && pts.some((p) => get(p.wind, "src") === "om");
   const wsrc = document.getElementById("wsrc");
-  wsrc.textContent = fc.windSource.replace(/ WRF.*/, "") + (filled ? " → Open-Meteo" : "");
+  wsrc.textContent = fc.windSource.replace(/^Windguru .*/, "Windguru") + (filled ? " → Open-Meteo" : "");
   wsrc.title = fc.windSource + (filled ? ", then Open-Meteo past Windguru's forecast horizon" : "");
 }
 
