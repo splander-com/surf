@@ -4,6 +4,7 @@
 // m/s would be ~0.51 and km/h ~1.85 at every spot.
 //   node scripts/check-wind-units.mjs
 import { BEACHES, WG_MODEL } from "../config.js";
+const MODEL = Number(process.argv[2]) || WG_MODEL; // e.g. node scripts/check-wind-units.mjs 119
 
 const spots = [...new Set(BEACHES.map((b) => b.wgSpot).filter(Boolean))];
 const slope = (p) => p.reduce((a, [w, o]) => a + w * o, 0) / p.reduce((a, [, o]) => a + o * o, 0);
@@ -16,7 +17,7 @@ function corr(p) {
 
 for (const spot of spots) {
   const wg = await (await fetch(
-    `https://www.windguru.cz/int/iapi.php?q=forecast&id_model=${WG_MODEL}&id_spot=${spot}`,
+    `https://www.windguru.cz/int/iapi.php?q=forecast&id_model=${MODEL}&id_spot=${spot}`,
     { headers: { Referer: `https://www.windguru.cz/${spot}`, "User-Agent": "Mozilla/5.0" } },
   )).json();
   const f = wg.fcst;

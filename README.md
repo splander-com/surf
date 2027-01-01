@@ -2,9 +2,9 @@
 
 Kiosk page for a Fire 7 tablet (1024×600, landscape): SUP / surf / wing conditions for Israeli beaches.
 
-- Wind: Windguru WRF 9 km (model 23), per nearest Windguru spot; Open-Meteo wind in knots as the
+- Wind: Windguru WRF 9 km (model 23), then IFS-HRES 9 km (117), then Zephr-HD 2.6 km (119) — the first with data, per nearest Windguru spot (`WG_MODELS` in config.js); Open-Meteo wind in knots as the
   fallback, for Ashdod (no Windguru spot) and for the hours past Windguru's ~78 h horizon.
-  Windguru's values are knots — `node scripts/check-wind-units.mjs` re-checks that against Open-Meteo.
+  Windguru's values are knots — `node scripts/check-wind-units.mjs [model]` re-checks that against Open-Meteo.
 - Waves: Open-Meteo Marine at each beach.
 - Rules (edit `config.js`): SUP waves ≤ 0.5 m and wind < 12 kn · Surf waves > 0.5 m · Wing wind ≥ 12 kn.
 - Right panel: optional camera, then a 72 h forecast graph for the selected beach
